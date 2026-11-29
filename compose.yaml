@@ -1,0 +1,91 @@
+
+services:
+
+  eureka:
+    image: ev3-eureka:latest
+    build:
+      context: ./Eurekeando/eureka
+    ports:
+      - "8761:8761"
+    networks:
+      - ev3-network
+
+  auth-server:
+    image: ev3-auth-server:latest
+    build:
+      context: ./auth-server
+    ports:
+      - "9000:9000"
+    environment:
+      AUTH_PORT: "9000"
+      AUTH_ISSUER: http://localhost:9000
+      FRONTEND_ORIGIN: http://localhost:4200
+    networks:
+      - ev3-network
+
+  ms-a:
+    image: ev3-msa:latest
+    build:
+      context: ./MS-A
+    ports:
+      - "8081:8081"
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+      AUTH_SERVER_URL: http://localhost:9000
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
+    depends_on:
+      - eureka
+      - auth-server
+    networks:
+      - ev3-network
+
+  ms-b:
+    image: ev3-msb:latest
+    build:
+      context: ./MS-B
+    ports:
+      - "8082:8082"
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+      AUTH_SERVER_URL: http://localhost:9000
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
+    depends_on:
+      - eureka
+      - auth-server
+      - ms-a
+    networks:
+      - ev3-network
+
+  rate:
+    image: ev3-rate:latest
+    build:
+      context: ./rate
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka/
+      AUTH_SERVER_URL: http://localhost:9000
+      FRONTEND_ORIGIN: http://localhost:4200
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
+    depends_on:
+      - eureka
+      - auth-server
+      - ms-a
+      - ms-b
+    networks:
+      - ev3-network
+
+  frontend:
+    image: ev3-frontend:latest
+    build:
+      context: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - rate
+    networks:
+      - ev3-network
+
+networks:
+  ev3-network:
+    driver: bridge
